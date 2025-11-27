@@ -30,6 +30,68 @@ export default function Home() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(33);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeStep, setAnalyzeStep] = useState(0);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+
+  const analyzeSteps = [
+    { label: "Uploading video...", icon: Upload },
+    { label: "Analyzing best moments...", icon: Sparkles },
+    { label: "Detecting faces and objects...", icon: Zap },
+    { label: "Converting to 9:16 aspect ratio...", icon: Film },
+    { label: "Applying color grading...", icon: Wand2 },
+    { label: "Adding spacing and effects...", icon: Settings2 },
+    { label: "Finalizing output...", icon: Download }
+  ];
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      handleVideoUpload(file);
+    }
+  };
+
+  const handleVideoUpload = (file: File) => {
+    setVideoFile(file);
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    // Simulate upload progress
+    const uploadInterval = setInterval(() => {
+      setUploadProgress((prev) => {
+        if (prev >= 100) {
+          clearInterval(uploadInterval);
+          setIsUploading(false);
+          startAnalyzing(file);
+          return 100;
+        }
+        return prev + 10;
+      });
+    }, 200);
+  };
+
+  const startAnalyzing = (file: File) => {
+    setIsAnalyzing(true);
+    setAnalyzeStep(0);
+
+    // Simulate analyzing steps
+    const stepInterval = setInterval(() => {
+      setAnalyzeStep((prev) => {
+        if (prev >= analyzeSteps.length - 1) {
+          clearInterval(stepInterval);
+          setTimeout(() => {
+            setIsAnalyzing(false);
+            // Create object URL for the uploaded video
+            setVideoUrl(URL.createObjectURL(file));
+          }, 1000);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1500);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -79,15 +141,36 @@ export default function Home() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-lg p-8 text-center hover:border-purple-500 transition-colors cursor-pointer bg-white/50 dark:bg-slate-900/50">
+                <input
+                  type="file"
+                  id="video-upload"
+                  accept="video/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="video-upload"
+                  className="border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-lg p-8 text-center hover:border-purple-500 transition-colors cursor-pointer bg-white/50 dark:bg-slate-900/50 block"
+                >
                   <Upload className="h-12 w-12 mx-auto mb-3 text-purple-500" />
                   <p className="text-sm font-medium mb-1">Click to upload</p>
                   <p className="text-xs text-muted-foreground">MP4, MOV, AVI up to 500MB</p>
-                </div>
-                <Button className="w-full mt-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700">
+                </label>
+                <Button
+                  className="w-full mt-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+                  onClick={() => document.getElementById('video-upload')?.click()}
+                >
                   <Upload className="h-4 w-4 mr-2" />
                   Browse Files
                 </Button>
+                {videoFile && (
+                  <div className="mt-3 p-3 bg-white dark:bg-slate-800 rounded-lg border">
+                    <p className="text-xs font-medium truncate">{videoFile.name}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {(videoFile.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -160,15 +243,86 @@ export default function Home() {
             {/* Video Preview */}
             <Card className="overflow-hidden">
               <CardContent className="p-0">
-                {/* Placeholder for video preview */}
+                {/* Video preview area */}
                 <div className="relative aspect-[9/16] max-h-[600px] bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center mx-auto max-w-[340px]">
-                  <div className="text-center">
-                    <div className="bg-white/10 backdrop-blur-sm rounded-full p-6 mb-4 inline-block">
-                      <Film className="h-12 w-12 text-white/50" />
+                  {/* Analyzing Animation */}
+                  {isAnalyzing && (
+                    <div className="absolute inset-0 bg-gradient-to-br from-purple-900/95 to-blue-900/95 backdrop-blur-sm flex flex-col items-center justify-center z-10 p-8">
+                      <div className="relative mb-8">
+                        <div className="absolute inset-0 bg-purple-500 blur-3xl opacity-50 animate-pulse" />
+                        <div className="relative bg-white/10 backdrop-blur-sm rounded-full p-8 border-2 border-purple-400/50">
+                          {(() => {
+                            const CurrentIcon = analyzeSteps[analyzeStep].icon;
+                            return <CurrentIcon className="h-16 w-16 text-white animate-pulse" />;
+                          })()}
+                        </div>
+                      </div>
+
+                      <div className="w-full max-w-xs space-y-6">
+                        <div className="text-center">
+                          <h3 className="text-white text-lg font-semibold mb-2">
+                            {analyzeSteps[analyzeStep].label}
+                          </h3>
+                          <p className="text-white/70 text-sm">
+                            Step {analyzeStep + 1} of {analyzeSteps.length}
+                          </p>
+                        </div>
+
+                        <div className="space-y-3">
+                          <Progress
+                            value={((analyzeStep + 1) / analyzeSteps.length) * 100}
+                            className="h-2"
+                          />
+
+                          <div className="space-y-2">
+                            {analyzeSteps.map((step, index) => {
+                              const StepIcon = step.icon;
+                              return (
+                                <div
+                                  key={index}
+                                  className={`flex items-center gap-3 text-sm transition-all duration-300 ${
+                                    index < analyzeStep
+                                      ? 'text-green-400'
+                                      : index === analyzeStep
+                                      ? 'text-white font-medium'
+                                      : 'text-white/40'
+                                  }`}
+                                >
+                                  {index < analyzeStep ? (
+                                    <div className="h-5 w-5 rounded-full bg-green-500 flex items-center justify-center flex-shrink-0">
+                                      <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                      </svg>
+                                    </div>
+                                  ) : (
+                                    <StepIcon className={`h-5 w-5 flex-shrink-0 ${index === analyzeStep ? 'animate-pulse' : ''}`} />
+                                  )}
+                                  <span className="truncate">{step.label}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-white/70 text-sm">No video loaded</p>
-                    <p className="text-white/50 text-xs mt-1">Upload a video to start editing</p>
-                  </div>
+                  )}
+
+                  {/* Video Display (after analysis) */}
+                  {videoUrl && !isAnalyzing ? (
+                    <video
+                      src={videoUrl}
+                      className="w-full h-full object-cover"
+                      controls
+                    />
+                  ) : !isAnalyzing && !videoUrl ? (
+                    <div className="text-center">
+                      <div className="bg-white/10 backdrop-blur-sm rounded-full p-6 mb-4 inline-block">
+                        <Film className="h-12 w-12 text-white/50" />
+                      </div>
+                      <p className="text-white/70 text-sm">No video loaded</p>
+                      <p className="text-white/50 text-xs mt-1">Upload a video to start editing</p>
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Video Controls */}
